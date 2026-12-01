@@ -184,6 +184,8 @@ def build_locations_dict(
     """
     if location is None:
         return None
+    if not isinstance(location, str):
+        raise ValidationError('location must be a string (pass "" to remove)')
     if not location:
         return {} if allow_empty else None
     return {"1": Location(name=location)}
@@ -239,12 +241,14 @@ def build_alerts_dict(
     Returns:
         Dict mapping alert IDs to Alert objects, or None if offsets is None/empty.
     """
-    if not offsets:
+    if offsets is None:
         return None
     if not isinstance(offsets, list):
         raise ValidationError(
             "alerts must be a list of negative ISO 8601 offsets (e.g., ['-PT15M'])"
         )
+    if not offsets:
+        return None
     alerts: dict[str, Alert | None] = {}
     for offset in offsets:
         validate_alert_offset(offset)
@@ -271,6 +275,10 @@ def build_recurrence_rules(
     """
     if rules is None:
         return None
+    if not isinstance(rules, list):
+        raise ValidationError(
+            "recurrence_rules must be a list of rule dicts (pass [] to clear)"
+        )
     if not rules:
         return []
 

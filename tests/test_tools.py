@@ -2552,6 +2552,15 @@ class TestBatchUpdateInputValidation:
                 "'timeZone' must be a string",
             ),
             ({"alerts": "-PT15M"}, "alerts must be a list"),
+            ({"alerts": {}, "title": "New"}, "alerts must be a list"),
+            ({"alerts": ""}, "alerts must be a list"),
+            ({"alerts": False}, "alerts must be a list"),
+            ({"recurrence_rules": {}}, "recurrence_rules must be a list"),
+            ({"recurrence_rules": "daily"}, "recurrence_rules must be a list"),
+            ({"recurrence_rules": 0}, "recurrence_rules must be a list"),
+            ({"location": False}, "location must be a string"),
+            ({"location": 0}, "location must be a string"),
+            ({"location": []}, "location must be a string"),
             ({"alerts": [["-PT15M"]]}, "alert offset must be a string"),
             (
                 {"recurrence_rules": [{"frequency": ["daily"]}]},
@@ -2635,6 +2644,34 @@ class TestBatchUpdateInputValidation:
         sent = mock_morgen_client.update_event.call_args.args[0]
         assert (sent.privacy, sent.free_busy_status) == ("private", "free")
         ctx.warning.assert_not_awaited()
+
+    async def test_intentional_clears_still_dispatch(
+        self, mock_morgen_client, sample_calendar_email, sample_account_id
+    ):
+        ids = [
+            register_id(
+                make_event_id(
+                    sample_calendar_email, f"evt_clear_{n}", sample_account_id
+                )
+            )
+            for n in range(3)
+        ]
+
+        result = await batch_update_events(
+            updates=[
+                {"event_id": ids[0], "recurrence_rules": []},
+                {"event_id": ids[1], "location": ""},
+                {"event_id": ids[2], "alerts": []},
+            ]
+        )
+
+        assert result["failed"] == []
+        assert result["updated"] == ids
+        sent = [c.args[0] for c in mock_morgen_client.update_event.call_args_list]
+        assert len(sent) == 3
+        assert sent[0].recurrence_rules == []
+        assert sent[1].locations == {}
+        assert sent[2].alerts is None
 
     async def test_valid_items_still_applied_alongside_invalid_ones(
         self, mock_morgen_client, sample_event_id
